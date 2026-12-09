@@ -258,6 +258,7 @@ fun NovaChargingOptimizerScreen() {
                                 )
                             }
                         }
+                    }
                 ) {
                     Text("Open battery saver settings")
                 }
