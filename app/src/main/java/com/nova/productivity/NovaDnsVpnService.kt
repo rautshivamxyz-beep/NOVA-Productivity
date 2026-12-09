@@ -358,5 +358,5 @@ class NovaDnsVpnService : VpnService() {
     }
 
     private val DNS_ADDRESS_BYTES: ByteArray
-        get() = byteArrayOf(10, 111, 222, 2)
+        get() = byteArrayOf(10, 111, -34, 2)
 }
