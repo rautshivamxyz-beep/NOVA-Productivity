@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import java.util.Locale
-import kotlin.math.abs
 
 private data class NovaBatteryReading(
     val level: Int,
@@ -75,10 +75,13 @@ fun NovaChargingOptimizerScreen() {
     var alertLevel by remember {
         mutableIntStateOf(prefs.getInt("alert_level", 80).coerceIn(50, 100))
     }
+    var batterySaverEnabled by remember { mutableStateOf(readBatterySaverState(context)) }
+    var showCheckResult by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
             reading = readNovaBatteryReading(context)
+            batterySaverEnabled = readBatterySaverState(context)
             delay(2000)
         }
     }
@@ -87,8 +90,8 @@ fun NovaChargingOptimizerScreen() {
     val chargingNow = reading.isCharging || reading.status == BatteryManager.BATTERY_STATUS_FULL
     val temperature = reading.temperatureC
     val temperatureLabel = when {
-        temperature == null -> "Not reported"
-        temperature >= 45f -> "Hot — reduce load and let the phone cool"
+        temperature == null -> "Not reported by this device"
+        temperature >= 45f -> "Hot — reduce use and allow the phone to cool"
         temperature >= 40f -> "Warm — avoid heavy use while charging"
         else -> "Normal reading"
     }
@@ -98,18 +101,39 @@ fun NovaChargingOptimizerScreen() {
         temperature >= 40f -> Color(0xFFFFC36B)
         else -> Color(0xFF75E0C9)
     }
+    val powerManager = remember(context) {
+        context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    }
+    val screenOn = powerManager.isInteractive
+    val chargingAdvice = when {
+        !reading.isPlugged -> "Connect a compatible realme 9V/2A adapter and a good USB-C cable. The phone controls its supported fast-charge mode."
+        reading.status == BatteryManager.BATTERY_STATUS_NOT_CHARGING ->
+            "The cable is connected but the battery is not charging. Check temperature, cable seating and the phone's battery settings."
+        temperature != null && temperature >= 45f ->
+            "The battery is hot. Stop demanding tasks and let the phone cool in a ventilated place. Charging may be limited by the phone for safety."
+        temperature != null && temperature >= 40f ->
+            "The battery is warm. Avoid gaming, video recording and other heavy tasks while charging; thermal management may reduce charging speed."
+        reading.level >= 90 ->
+            "Charging commonly slows as the battery approaches full. This is normal battery protection, not a fault."
+        batterySaverEnabled ->
+            "Battery Saver is on. It can reduce background power use, but it does not raise the adapter's charging wattage."
+        screenOn ->
+            "The screen is on. Turn it off and avoid heavy apps to reduce the phone's own power use while charging."
+        else ->
+            "No obvious software bottleneck is visible. Keep the phone cool and use a compatible realme adapter and cable."
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Text(
-            "CHARGING OPTIMIZER",
+            "NOVA FAST CHARGING ASSISTANT",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
         Text(
-            "Live battery information and practical charging tools. NOVA does not override the phone's charging controller.",
+            "NOVA checks charging conditions and helps reduce avoidable phone power use. Realme's charging controller still manages the supported fast-charge protocol.",
             color = muted,
             style = MaterialTheme.typography.bodyMedium
         )
@@ -148,10 +172,7 @@ fun NovaChargingOptimizerScreen() {
                     style = MaterialTheme.typography.bodySmall
                 )
                 if (chargingNow && reading.level in alertLevel..100) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF245E50)
-                    ) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF245E50)) {
                         Text(
                             "Charge alert: battery has reached ${alertLevel}%.",
                             modifier = Modifier.padding(11.dp),
@@ -160,6 +181,73 @@ fun NovaChargingOptimizerScreen() {
                         )
                     }
                 }
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Bolt, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("QUICK CHARGING CHECK", fontWeight = FontWeight.SemiBold)
+                }
+                Text(
+                    "Phone: ${Build.MANUFACTURER} ${Build.MODEL}",
+                    color = muted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    chargingAdvice,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            reading = readNovaBatteryReading(context)
+                            batterySaverEnabled = readBatterySaverState(context)
+                            showCheckResult = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Check again")
+                    }
+                    Button(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }.onFailure {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Battery controls")
+                    }
+                }
+                if (showCheckResult) {
+                    Text(
+                        "Updated using the latest Android battery readings. Settings changes must be confirmed in Android.",
+                        color = muted,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+                Text(
+                    "Screen: ${if (screenOn) "On" else "Off"}    •    Battery Saver: ${if (batterySaverEnabled) "On" else "Off"}",
+                    color = muted,
+                    style = MaterialTheme.typography.labelSmall
+                )
             }
         }
 
@@ -189,7 +277,7 @@ fun NovaChargingOptimizerScreen() {
             )
         }
         Text(
-            "Current and wattage are battery-side estimates from Android's battery gauge, not a direct measurement of adapter output. Some manufacturers do not expose these readings.",
+            "Current and wattage are battery-side estimates from Android's battery gauge, not direct charger-output measurements. The reading cannot prove that a proprietary fast-charge protocol is active.",
             color = muted,
             style = MaterialTheme.typography.labelSmall
         )
@@ -227,53 +315,10 @@ fun NovaChargingOptimizerScreen() {
                     }
                 }
                 Text(
-                    "The alert is shown while this screen is open. NOVA does not run a permanent background monitor.",
+                    "The alert is shown while this screen is open. NOVA does not run a permanent background monitor or stop charging at the selected level.",
                     color = muted,
                     style = MaterialTheme.typography.labelSmall
                 )
-            }
-        }
-
-        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Bolt, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Charge Assist", fontWeight = FontWeight.SemiBold)
-                }
-                Text(
-                    "Use the phone's built-in battery saver while charging to reduce background activity and screen-related power use. Android controls the actual mode.",
-                    color = muted,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Button(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }.onFailure {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            }
-                        }
-                    }
-                ) {
-                    Text("Open battery saver settings")
-                }
-                OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
-                    }
-                ) {
-                    Text("Open battery settings")
-                }
             }
         }
 
@@ -282,10 +327,10 @@ fun NovaChargingOptimizerScreen() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("How to get the best supported charging speed", fontWeight = FontWeight.SemiBold)
+                    Text("What NOVA can and cannot optimize", fontWeight = FontWeight.SemiBold)
                 }
                 Text(
-                    "Use a compatible charger and cable supported by your phone. Keep the phone cool, avoid demanding games while charging, and let the screen turn off when practical. NOVA cannot enable a proprietary fast-charge protocol, increase the charger's wattage, or control the phone's charging hardware.",
+                    "NOVA can diagnose heat, charging status, battery-side current and power, and whether Battery Saver is enabled. It can guide you to Android's settings. Android and realme do not expose a public app API for NOVA to force Dart/VOOC charging, change the charging current, or silently enable system Battery Saver. For the Narzo 50A, use its supported 18W Type-C Quick Charge adapter and cable.",
                     color = muted,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -308,6 +353,12 @@ private fun ReadingCard(title: String, value: String, modifier: Modifier = Modif
     }
 }
 
+private fun readBatterySaverState(context: Context): Boolean {
+    return runCatching {
+        (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
+    }.getOrDefault(false)
+}
+
 private fun readNovaBatteryReading(context: Context): NovaBatteryReading {
     val batteryIntent = context.registerReceiver(
         null,
@@ -328,6 +379,7 @@ private fun readNovaBatteryReading(context: Context): NovaBatteryReading {
         manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
     }.getOrDefault(Int.MIN_VALUE)
     val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING
+    // Android documents positive current as current entering the battery.
     val current = currentRaw.takeIf { it != Int.MIN_VALUE && it > 0 && isCharging }
     val watts = if (current != null && voltage != null) {
         (current.toDouble() * voltage.toDouble()) / 1_000_000_000.0
