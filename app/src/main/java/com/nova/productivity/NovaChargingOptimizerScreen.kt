@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -333,10 +334,14 @@ private fun readNovaBatteryReading(context: Context): NovaBatteryReading {
     } else {
         null
     }
-    val timeToFull = runCatching { manager.computeChargeTimeRemaining() }
-        .getOrNull()
-        ?.takeIf { it > 0 && isCharging }
-        ?.div(60_000L)
+    val timeToFull = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        runCatching { manager.computeChargeTimeRemaining() }
+            .getOrNull()
+            ?.takeIf { it > 0 && isCharging }
+            ?.div(60_000L)
+    } else {
+        null
+    }
 
     return NovaBatteryReading(
         level = level,
