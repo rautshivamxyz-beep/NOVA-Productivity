@@ -254,7 +254,7 @@ fun NovaChargingOptimizerScreen() {
                         }.onFailure {
                             runCatching {
                                 context.startActivity(
-                                    Intent(Settings.ACTION_BATTERY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 )
                             }
                         }
@@ -266,7 +266,7 @@ fun NovaChargingOptimizerScreen() {
                     onClick = {
                         runCatching {
                             context.startActivity(
-                                Intent(Settings.ACTION_BATTERY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }
                     }
