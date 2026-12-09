@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
-import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -198,6 +197,13 @@ class NovaDnsVpnService : VpnService() {
         } else {
             forwardDns(query) ?: makeDnsErrorResponse(query, question.endOffset, 2) // SERVFAIL
         }
+        // Keep each UDP response below the tunnel MTU. Very large DNS answers
+        // receive SERVFAIL instead of a malformed, partially copied DNS message.
+        val safeResponse = if (dnsResponse.size > 1400) {
+            makeDnsErrorResponse(query, question.endOffset, 2)
+        } else {
+            dnsResponse
+        }
 
         val clientAddress = packet.copyOfRange(12, 16)
         return buildIpv4UdpResponse(
@@ -205,7 +211,7 @@ class NovaDnsVpnService : VpnService() {
             destinationAddress = clientAddress,
             sourcePort = DNS_PORT,
             destinationPort = sourcePort,
-            payload = dnsResponse
+            payload = safeResponse
         )
     }
 
@@ -271,7 +277,7 @@ class NovaDnsVpnService : VpnService() {
         destinationPort: Int,
         payload: ByteArray
     ): ByteArray {
-        val dnsPayload = if (payload.size > 1400) payload.copyOf(1400) else payload
+        val dnsPayload = payload
         val packet = ByteArray(20 + 8 + dnsPayload.size)
 
         packet[0] = 0x45
@@ -337,8 +343,6 @@ class NovaDnsVpnService : VpnService() {
         stopTunnel()
         super.onDestroy()
     }
-
-    override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
