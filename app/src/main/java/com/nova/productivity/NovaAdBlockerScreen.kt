@@ -172,7 +172,7 @@ fun NovaAdBlockerScreen() {
         )
         InfoCard(
             title = "Important limitations",
-            body = "This is DNS-level filtering, not a full VPN or HTTPS content filter. Apps that use their own encrypted DNS, hard-coded IP addresses, or unsupported IPv6 DNS paths may bypass it. It cannot remove empty ad spaces or cosmetic page elements. Some apps or networks may behave differently while the local DNS filter is active."
+            body = "This is DNS-level filtering, not a full VPN or HTTPS content filter. Apps that use their own encrypted DNS, hard-coded IP addresses, or unsupported IPv6 DNS paths may bypass it. NOVA currently handles UDP DNS, not TCP DNS fallback, so unusually large DNS answers may fail while protection is active. It cannot remove empty ad spaces or cosmetic page elements. Some apps or networks may behave differently while the local DNS filter is active."
         )
         InfoCard(
             title = "Privacy",
