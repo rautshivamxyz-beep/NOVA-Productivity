@@ -1,6 +1,6 @@
 # NOVA Productivity
 
-NOVA Productivity is a local-first Android control center. Version 0.6.0 adds NOVA Shield DNS filtering and refreshes the Life OS dashboard and improves the built-in Study Hub while retaining the existing proxy, browser and utilities.
+NOVA Productivity is a local-first Android control center. Version 0.7.0 adds NOVA Shield DNS filtering and a Charging Optimizer while retaining the existing proxy, browser, Study Hub and utilities.
 
 ## Version 0.5.0 — Control Center redesign and Study Hub search
 
@@ -23,6 +23,9 @@ NOVA Productivity is a local-first Android control center. Version 0.6.0 adds NO
 - Existing on-device HTTP CONNECT and SOCKS5 proxy bound to 127.0.0.1:8787.
 - Built-in browser with bundled offline ad/tracker domain blocklist.
 - Optional NOVA Shield DNS ad/tracker filtering for apps that use Android system DNS, activated only after the user approves Android VPN permission.
+- Charging Optimizer with live battery level, charging status, temperature, voltage, battery current and battery-side power estimate when exposed by the device.
+- Configurable in-app charge threshold alert while the Charging Optimizer screen is open.
+- Quick access to Android battery saver and battery settings.
 - Quick notes, secure random password generator, SHA-256 hash tool, calculator and common unit conversions.
 - Local-first SharedPreferences storage for Life OS and Study Hub metadata.
 
@@ -34,6 +37,7 @@ NOVA Productivity is a local-first Android control center. Version 0.6.0 adds NO
 - NCERT, DIKSHA, SWAYAM and OpenStax shortcuts open topic searches on their websites; the provider controls the content and download availability.
 - Downloaded PDFs are stored by Android Download Manager in the phone's Downloads folder. Removing a PDF from NOVA's library also removes its associated Download Manager entry.
 - The local HTTP/SOCKS5 proxy is not a VPN. NOVA Shield uses an opt-in Android VpnService with a route for its synthetic DNS address only; normal app traffic is not routed through NOVA. DNS lookups that use the system resolver are checked against the bundled blocklist. Apps using hard-coded IPs, their own DoH/DoT clients, or unsupported IPv6 DNS paths can bypass it. NOVA currently handles UDP DNS, not TCP DNS fallback; unusually large DNS answers may fail while the filter is active. DNS questions that are not blocked are forwarded to Cloudflare 1.1.1.1 over unencrypted UDP DNS. Stop NOVA Shield to restore the phone’s previous DNS configuration.
+- Charging telemetry depends on hardware support; current and wattage are estimates at the battery, not direct adapter-output measurements. Charge alerts are in-app only while the Charging Optimizer screen is open. Charge Assist opens Android settings and does not enable proprietary fast charging or control charging hardware.
 - Money records are manual and are not bank-synced. NOVA does not make payments.
 - Routines are checklists, not automated Android actions. Full device automation, encrypted vault, local web server, device bridge, backup/restore and advanced DNS firewall are future modules.
 - Android permissions and operating-system restrictions determine which device controls a third-party app can provide.
@@ -45,4 +49,4 @@ Every push to `main` triggers the Android GitHub Actions build. After a successf
 Project package: `com.nova.productivity`  
 Minimum Android: 8.0 (API 26)  
 Target / compile SDK: 35  
-Version: 0.6.0
+Version: 0.7.0
