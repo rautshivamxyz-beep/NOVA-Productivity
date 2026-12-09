@@ -167,6 +167,12 @@ private fun HomeScreen(proxyRunning: Boolean, onOpen: (String) -> Unit) {
     val connection = remember { getConnectionLabel(context) }
     val freeStorage = remember { formatBytes(StatFs(Environment.getDataDirectory().absolutePath).availableBytes) }
     val blocked = remember { NovaBlocklist.blockedTotal(context) }
+    var dnsProtectionRunning by remember { mutableStateOf(AdBlockVpnState.running) }
+    DisposableEffect(Unit) {
+        val listener: (Boolean) -> Unit = { dnsProtectionRunning = it }
+        AdBlockVpnState.subscribe(listener)
+        onDispose { AdBlockVpnState.unsubscribe(listener) }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -205,11 +211,11 @@ private fun HomeScreen(proxyRunning: Boolean, onOpen: (String) -> Unit) {
                 )
                 MetricCard(
                     title = "AD BLOCKER",
-                    value = "ON",
+                    value = if (dnsProtectionRunning) "SYSTEM ON" else "BROWSER",
                     detail = blocked.toString() + " blocked so far",
-                    active = true,
+                    active = dnsProtectionRunning,
                     modifier = Modifier.weight(1f),
-                    onClick = { onOpen("Browser") }
+                    onClick = { onOpen("Ad blocker") }
                 )
             }
         }
@@ -255,7 +261,7 @@ private fun HomeScreen(proxyRunning: Boolean, onOpen: (String) -> Unit) {
         }
         item {
             Text(
-                "Privacy note: NOVA's blocker currently protects its own browser and requests sent through NOVA's local proxy. It does not silently filter every other app.",
+                "Privacy note: browser and proxy filtering are built in. Optional DNS protection filters system DNS lookups after Android VPN approval; apps using their own encrypted DNS or direct IP connections may bypass it.",
                 style = MaterialTheme.typography.bodySmall,
                 color = novaTextMuted
             )
