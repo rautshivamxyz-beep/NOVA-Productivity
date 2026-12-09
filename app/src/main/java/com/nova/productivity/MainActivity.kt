@@ -143,6 +143,7 @@ private fun NovaApp(initialPage: String = "Home") {
                     )
                     "Proxy" -> ProxyScreen(proxyRunning)
                     "Browser" -> BrowserScreen()
+                    "Ad blocker" -> NovaAdBlockerScreen()
                     else -> ToolsScreen()
                 }
             }
